@@ -1806,4 +1806,55 @@ window._ext=window._ext||{};window._ext.cd=()=>[CD,cdme];window._cdt={set:s=>{CD
 })();
 
 </script>
+<script>
+/* ===== Billion Arrows: arrow-order puzzle (levels, hearts, coach) ===== */
+(function(){
+const COL=['#ff5d73','#ffb340','#4cd964','#35c4ff','#a974ff','#ff7ad9','#2ee6c8','#ffe14d'],DIR=[[1,0],[-1,0],[0,1],[0,-1]];
+let G=null,hint=-1,shake={},over='',lastT=0;
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+function gen(lv){let sd=(lv*2654435761)>>>0;const rnd=()=>{sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ const N=Math.min(11,6+Math.floor(lv/4)),tgt=Math.floor(N*N*(.5+Math.min(.22,lv*.012))),occ=new Array(N*N).fill(-1),A=[],maxL=2+Math.min(3,Math.floor(lv/4));
+ for(let tr=0;tr<5000&&A.length<tgt;tr++){const len=2+Math.floor(rnd()*(maxL-1)),s=Math.floor(rnd()*N*N);if(occ[s]>=0)continue;const p=[s];let ok=true;
+  for(let k=1;k<len;k++){const c=p[p.length-1],x=c%N,y=c/N|0,o=DIR.map(d=>[x+d[0],y+d[1]]).filter(([a,b])=>a>=0&&b>=0&&a<N&&b<N&&occ[b*N+a]<0&&!p.includes(b*N+a));if(!o.length){ok=false;break}const[a,b]=o[Math.floor(rnd()*o.length)];p.push(b*N+a)}
+  if(!ok||p.length<2)continue;const h=p[p.length-1],q=p[p.length-2],d=[h%N-q%N,(h/N|0)-(q/N|0)];let x=h%N+d[0],y=(h/N|0)+d[1],bad=false;
+  while(x>=0&&y>=0&&x<N&&y<N){const c=y*N+x;if(occ[c]>=0||p.includes(c)){bad=true;break}x+=d[0];y+=d[1]}
+  if(bad)continue;p.forEach(c=>occ[c]=A.length);A.push({p,d,c:COL[A.length%COL.length],gone:false,t0:0})}
+ return{N,A}}
+function owner(){const m={};G.A.forEach((a,i)=>{if(!a.gone)a.p.forEach(c=>m[c]=i)});return m}
+function free(i){const a=G.A[i],o=owner(),N=G.N,h=a.p[a.p.length-1];let x=h%N+a.d[0],y=(h/N|0)+a.d[1];while(x>=0&&y>=0&&x<N&&y<N){const c=y*N+x;if(o[c]!==undefined&&o[c]!==i)return false;x+=a.d[0];y+=a.d[1]}return true}
+function start(lv){G=gen(lv);G.lv=lv;G.hearts=3;over='';shake={};hint=-1;LS.set('ba_lv',String(lv));ui()}
+function tone(f1,f2,d,ty,v){const c=ac();if(!c||!snd)return;const t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)}
+function tap(cell){if(!G||over)return;const o=owner(),i=o[cell];if(i===undefined)return;
+ if(free(i)){G.A[i].gone=true;G.A[i].t0=performance.now();tone(380,900,.18,'triangle',.18);if(G.A.every(a=>a.gone)){setTimeout(()=>{over='win';tone(523,1046,.5,'sine',.2);ui()},650)}}
+ else{G.hearts--;shake[i]=performance.now();tone(160,70,.25,'sawtooth',.16);if(G.hearts<=0)setTimeout(()=>{over='lose';ui()},500);ui()}}
+function cut(pts,s0,s1){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const at=s=>{s=Math.max(0,Math.min(L[L.length-1],s));let i=1;while(i<L.length-1&&L[i]<s)i++;const k=(s-L[i-1])/((L[i]-L[i-1])||1);return[pts[i-1][0]+(pts[i][0]-pts[i-1][0])*k,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*k]};const r=[at(s0)];for(let i=0;i<L.length;i++)if(L[i]>s0&&L[i]<s1)r.push(pts[i]);r.push(at(s1));return r}
+function draw(){const cv=$('bacv');if(!cv||curGame!=='ba'||!G)return;const x=cv.getContext('2d'),W=720,N=G.N,cs=W/N,t=performance.now();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,W);
+ let g=x.createLinearGradient(0,0,0,W);g.addColorStop(0,'#162a52');g.addColorStop(1,'#0b1330');x.fillStyle=g;x.beginPath();x.roundRect?x.roundRect(0,0,W,W,30):x.rect(0,0,W,W);x.fill();
+ x.fillStyle='#ffffff22';for(let i=0;i<N;i++)for(let j=0;j<N;j++){x.beginPath();x.arc((i+.5)*cs,(j+.5)*cs,3,0,7);x.fill()}
+ x.lineCap='round';x.lineJoin='round';const pulse=(Math.sin(t/240)+1)/2;
+ G.A.forEach((a,i)=>{let pts=a.p.map(c=>[(c%N+.5)*cs,((c/N|0)+.5)*cs]);const blen=(pts.length-1)*cs;let ox=0,oy=0;
+  if(a.gone){const k=(t-a.t0)/520;if(k>=1)return;const ext=pts.slice(),h=pts[pts.length-1];for(let n=1;n<=N+a.p.length+2;n++)ext.push([h[0]+a.d[0]*cs*n,h[1]+a.d[1]*cs*n]);const s=k*k*(N+a.p.length)*cs;pts=cut(ext,s,s+blen)}
+  else if(shake[i]){const k=t-shake[i];if(k<350){ox=Math.sin(k/22)*7*(1-k/350)}else delete shake[i]}
+  x.save();x.translate(ox,oy);const hot=!a.gone&&(hint===i),col=shake[i]&&!a.gone?'#ff2d2d':a.c;x.shadowColor='#0009';x.shadowBlur=10;x.shadowOffsetY=4;
+  x.strokeStyle='#00000055';x.lineWidth=cs*.4;x.beginPath();pts.forEach((p,k)=>k?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();x.shadowColor='transparent';
+  x.strokeStyle=col;x.lineWidth=cs*.32;x.beginPath();pts.forEach((p,k)=>k?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();x.strokeStyle='#ffffff55';x.lineWidth=cs*.08;x.beginPath();pts.forEach((p,k)=>k?x.lineTo(p[0]-cs*.06,p[1]-cs*.06):x.moveTo(p[0]-cs*.06,p[1]-cs*.06));x.stroke();
+  const h=pts[pts.length-1],q=pts[pts.length-2]||h,dx=h[0]-q[0],dy=h[1]-q[1],dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl,hs=cs*.34;x.fillStyle=col;x.beginPath();x.moveTo(h[0]+ux*hs*1.1,h[1]+uy*hs*1.1);x.lineTo(h[0]-ux*hs*.2-uy*hs,h[1]-uy*hs*.2+ux*hs);x.lineTo(h[0]-ux*hs*.2+uy*hs,h[1]-uy*hs*.2-ux*hs);x.closePath();x.fill();
+  if(hot){x.strokeStyle='rgba(255,225,77,'+(.5+pulse*.5)+')';x.lineWidth=cs*.1;x.beginPath();pts.forEach((p,k)=>k?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke()}x.restore()})}
+function ui(){if(!$('bag'))return;const left=G?G.A.filter(a=>!a.gone).length:0;$('baho').textContent=G?'❤️'.repeat(Math.max(0,G.hearts))+'🖤'.repeat(Math.max(0,3-G.hearts)):'';$('balv').textContent=G?'المستوى '+G.lv:'';$('baln').textContent=G?'🏹 '+left:'';
+ let hi=-1;if(coachOn&&G&&!over){const f=G.A.map((a,i)=>i).filter(i=>!G.A[i].gone&&free(i));if(f.length)hi=f[0]}hint=hi;const co=$('baco');co.style.display=hi>=0?'block':'none';if(hi>=0)co.innerHTML='💡 <b>مدرّبك السري</b><br>اضغط السهم المضيء — طريقه خالٍ ولن تخسر قلباً';
+ const ov=$('baov');ov.style.display=over?'flex':'none';if(over==='win')ov.innerHTML='<div style="font-size:64px">🎉</div><div style="font-size:20px;font-weight:700">أحسنت! أنهيت المستوى '+G.lv+'</div><button id="banx">المستوى التالي ▶</button>';else if(over==='lose')ov.innerHTML='<div style="font-size:64px;position:relative">😭<span class="batear">💧</span></div><div style="font-size:20px;font-weight:700">خسرت كل القلوب 💔</div><div style="opacity:.8">لا تحزن… جرّب مرة أخرى</div><button id="bart">إعادة المستوى 🔄</button>';
+ const nx=$('banx');if(nx)nx.onclick=()=>start(G.lv+1);const rt=$('bart');if(rt)rt.onclick=()=>start(G.lv)}
+function mount(){if($('bag'))return;const mt=$('mtg');if(!mt)return;mt.insertAdjacentHTML('afterend','<div id="bag" style="display:none;flex:1;min-height:0;flex-direction:column;align-items:center;justify-content:center"><div id="bahd"><b id="balv"></b><span id="baho"></span><span id="baln"></span></div><div style="position:relative"><canvas id="bacv" width="720" height="720"></canvas><div id="baov"></div></div><div id="baco" class="coach2"></div><div class="tb"><button class="cb2">💡 المدرّب</button><button id="bard">🔄 إعادة المستوى</button></div></div>');
+ const b=document.querySelector('#bag .cb2');b.textContent=coachOn?'💡 المدرّب: يعمل':'💡 المدرّب';b.onclick=()=>{tcoach();ui()};$('bard').onclick=()=>start(G.lv);
+ $('bacv').addEventListener('pointerdown',e=>{const r=$('bacv').getBoundingClientRect(),N=G.N,c=Math.floor((e.clientX-r.left)/r.width*N),w=Math.floor((e.clientY-r.top)/r.height*N);if(c<0||w<0||c>=N||w>=N)return;tap(w*N+c)})}
+const sg=setGame;setGame=function(g){sg(g);mount();const e=$('bag');if(e)e.style.display=g==='ba'?'flex':'none';const st=$('plm')&&$('plm').parentElement;if(st&&st!==document.body){if(g==='ba'){st.dataset.bah=st.style.display;st.style.display='none'}else if(st.dataset.bah!==undefined){st.style.display=st.dataset.bah;delete st.dataset.bah}}if(g==='ba'){if(!G)start(Math.max(1,+LS.get('ba_lv')||1));else ui()}};
+const ps0=paintStrip;paintStrip=function(){if(curGame==='ba')return;return ps0()};
+function addCard(){const hg=document.querySelector('#home .hg');if(!hg||hg.querySelector('[data-g=ba]'))return;const d=document.createElement('div');d.className='gc';d.dataset.g='ba';d.style.background='linear-gradient(145deg,#0e7490,#6366f1)';d.innerHTML='<div class="gart"><div style="position:absolute;left:50%;top:16px;transform:translateX(-50%);font-size:32px;line-height:1.25;text-align:center;filter:drop-shadow(0 4px 6px #0007)">➡️⬆️↗️<br>🏹🎯🏹<br>⬅️⬇️↙️</div></div><div class="gname">'+GN.ba+'</div><div class="gplay">العب الآن ▶</div>';d.onclick=()=>openGame('ba');hg.appendChild(d)}
+const bh=buildHome;buildHome=function(){delete GN.ba;try{bh.apply(this,arguments)}finally{GN.ba='Billion Arrows'}addCard()};GN.ba='Billion Arrows';addCard();
+const st=document.createElement('style');st.textContent='#bahd{display:flex;justify-content:space-between;align-items:center;width:min(94vw,420px);margin:4px 0;font-size:16px}#bahd b{background:#0006;padding:4px 12px;border-radius:12px}#bacv{width:min(94vw,420px);height:auto;border-radius:22px;box-shadow:0 0 24px #35c4ff55,0 10px 30px #0009;touch-action:none}#baov{display:none;position:absolute;inset:0;border-radius:22px;background:#050a1ccc;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}#baov button{padding:10px 22px;border-radius:14px;border:0;background:var(--ac,#6d5bd0);color:#fff;font-size:16px;margin-top:6px}.batear{position:absolute;font-size:22px;left:50%;top:60%;animation:tear 1.1s infinite}';document.head.appendChild(st);
+(function loop(){requestAnimationFrame(loop);try{draw()}catch(e){}})();
+window._bat={gen,free:i=>free(i),set:l=>start(l),get G(){return G}};
+})();
+
+</script>
 </body></html>
